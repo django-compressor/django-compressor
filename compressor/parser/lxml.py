@@ -48,7 +48,7 @@ class LxmlParser(ParserBase):
         return elem.attrib
 
     def elem_content(self, elem):
-        return smart_str(elem.text)
+        return smart_str(elem.text or "")
 
     def elem_name(self, elem):
         return elem.tag

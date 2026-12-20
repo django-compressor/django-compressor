@@ -26,7 +26,7 @@ class BeautifulSoupParser(ParserBase):
         return elem.attrs
 
     def elem_content(self, elem):
-        return elem.string
+        return elem.string or ""
 
     def elem_name(self, elem):
         return elem.name

@@ -237,6 +237,14 @@ class CompressorTestCase(SimpleTestCase):
         expected = "sha256-%s sha384-%s" % (expected_sha256, expected_sha384)
         self.assertEqual(expected, self.css_node.get_integrity(content))
 
+    def test_empty_style_before_stylesheet(self):
+        link = css_tag("/static/css/one.css")
+        css = '<style type="text/css"></style>' + link
+        self.assertEqual(
+            CssCompressor("css", css).output(mode="inline"),
+            CssCompressor("css", link).output(mode="inline"),
+        )
+
     def test_css_output_with_bom_input(self):
         out = "body { background:#990; }\n.compress-test {color: red;}"
         css = """<link rel="stylesheet" href="/static/css/one.css" type="text/css" />
