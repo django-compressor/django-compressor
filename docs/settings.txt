@@ -395,6 +395,12 @@ Backend settings
       create ``*.br`` files of each of the compressed files. It is using
       the maximum level of compression (11) so compression speed will be low.
 
+    * ``'compressor.storage.GzipBrotliCompressorFileStorage'``
+
+      Saves the original file and both compressed copies. For example,
+      saving ``app.css`` also creates ``app.css.gz`` and ``app.css.br`` with
+      the same modification time. Requires the ``brotli`` package.
+
 .. attribute:: COMPRESS_STORAGE_ALIAS
 
     :Default: ``'compressor'``

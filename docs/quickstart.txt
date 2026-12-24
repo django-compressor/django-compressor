@@ -80,7 +80,7 @@ Optional Dependencies
 
 - `brotli`_
 
-  For brotli file compressor `compressor.storage.BrotliCompressorFileStorage`::
+  For ``BrotliCompressorFileStorage`` and ``GzipBrotliCompressorFileStorage``::
 
       pip install brotli
 

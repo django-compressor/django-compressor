@@ -1,4 +1,8 @@
+import gzip
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import brotli
 
 from django.core.files.base import ContentFile
@@ -77,6 +81,24 @@ class StorageTestCase(TestCase):
                 decompressed_data += br_decompressor.process(data)
         self.assertEqual(payload, decompressed_data)
 
+    def test_gzip_brotli_storage(self):
+        with TemporaryDirectory() as root:
+            backend = storages.create_storage({
+                "BACKEND": "compressor.storage.GzipBrotliCompressorFileStorage",
+                "OPTIONS": {"location": root},
+            })
+            original = Path(root, "test.css")
+            gz = Path(root, "test.css.gz")
+            br = Path(root, "test.css.br")
+            for payload in (b"body { color: blue }", b"body { color: red }"):
+                name = backend.save("test.css", ContentFile(payload))
+                self.assertEqual(name, "test.css")
+                self.assertEqual(original.read_bytes(), payload)
+                self.assertEqual(gzip.decompress(gz.read_bytes()), payload)
+                self.assertEqual(brotli.decompress(br.read_bytes()), payload)
+                self.assertEqual(gz.stat().st_mtime_ns, original.stat().st_mtime_ns)
+                self.assertEqual(br.stat().st_mtime_ns, original.stat().st_mtime_ns)
+
     def test_css_tag_with_storage(self):
         template = """{% load compress %}{% compress css %}
         <link rel="stylesheet" href="{{ STATIC_URL }}css/one.css" type="text/css">
@@ -110,6 +132,7 @@ class CompressorFileNameTestCase(TestCase):
     @override_settings(
         COMPRESS_ENABLED=True,
         DEBUG=False,
+        COMPRESS_STORAGE_ALIAS="dummy-remote",
         COMPRESS_STORAGE=(
             "compressor.tests.test_storages.DummyPathNotImplementedStorage"
         ),
