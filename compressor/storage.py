@@ -1,7 +1,6 @@
 import gzip
 import os
 from datetime import datetime
-import time
 from urllib.parse import urljoin
 
 from django.core.files.storage import FileSystemStorage, InvalidStorageError, storages
@@ -67,6 +66,14 @@ compressor_file_storage = SimpleLazyObject(
 )
 
 
+def _match_timestamps(orig_path, compressed_path):
+    # Reuse the original mtime so writing a second compressed copy doesn't
+    # leave the first one with an older timestamp.
+    stamp = os.stat(orig_path).st_mtime_ns
+    os.utime(orig_path, ns=(stamp, stamp))
+    os.utime(compressed_path, ns=(stamp, stamp))
+
+
 class GzipCompressorFileStorage(CompressorFileStorage):
     """
     File system storage that stores gzipped files in addition to the usual files.
@@ -81,14 +88,7 @@ class GzipCompressorFileStorage(CompressorFileStorage):
             with gzip.GzipFile(fileobj=f_out, mode="wb") as gz_out:
                 gz_out.write(f_in.read())
 
-        # Ensure the file timestamps match.
-        # os.stat() returns nanosecond resolution on Linux, but os.utime()
-        # only sets microsecond resolution.  Set times on both files to
-        # ensure they are equal.
-        stamp = time.time()
-        os.utime(orig_path, (stamp, stamp))
-        os.utime(compressed_path, (stamp, stamp))
-
+        _match_timestamps(orig_path, compressed_path)
         return filename
 
 
@@ -107,15 +107,14 @@ class BrotliCompressorFileStorage(CompressorFileStorage):
         with open(orig_path, "rb") as f_in, open(compressed_path, "wb") as f_out:
             f_out.write(brotli.compress(f_in.read()))
 
-        # Ensure the file timestamps match.
-        # os.stat() returns nanosecond resolution on Linux, but os.utime()
-        # only sets microsecond resolution.  Set times on both files to
-        # ensure they are equal.
-        stamp = time.time()
-        os.utime(orig_path, (stamp, stamp))
-        os.utime(compressed_path, (stamp, stamp))
-
+        _match_timestamps(orig_path, compressed_path)
         return filename
+
+
+class GzipBrotliCompressorFileStorage(
+    GzipCompressorFileStorage, BrotliCompressorFileStorage
+):
+    """Store both gzip and Brotli copies alongside the original file."""
 
 
 class DefaultStorage(LazyObject):
