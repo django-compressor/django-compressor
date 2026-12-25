@@ -110,6 +110,7 @@ class CompressorMixin:
             not settings.COMPRESS_ENABLED
             and not settings.COMPRESS_PRECOMPILERS
             and not forced
+            and mode != OUTPUT_PRELOAD
         ):
             return self.get_original_content(context)
 

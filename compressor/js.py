@@ -50,13 +50,13 @@ class JsCompressor(Compressor):
                 return "\n".join(ret)
         return super().output(*args, **kwargs)
 
-    def filter_input(self, forced=False):
+    def filter_input(self, forced=False, mode=None):
         """
         Passes each hunk (file or code) to the 'input' methods
         of the compressor filters.
         """
         content = []
-        for hunk in self.hunks(forced):
+        for hunk in self.hunks(forced, mode=mode):
             # If a file ends with a function call, say, console.log()
             # but doesn't have a semicolon, and the next file starts with
             # a (, the individual files are ok, but when combined you get an

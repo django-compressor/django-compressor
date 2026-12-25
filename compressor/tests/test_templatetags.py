@@ -330,6 +330,62 @@ class PrecompilerTemplatetagTestCase(TestCase):
         )
         self.assertEqual(out, render(template, self.context))
 
+    @override_settings(COMPRESS_ENABLED=False, COMPRESS_PRECOMPILERS=())
+    def test_js_preload_disabled_compression(self):
+        template = """{% load compress %}{% compress js preload %}
+<script src="{{ STATIC_URL }}js/one.js"></script>
+<script src="{{ STATIC_URL }}js/two.js"></script>
+{% endcompress %}"""
+        out = "\n".join(
+            [
+                '<link rel="preload" href="/static/js/one.js" as="script" />',
+                '<link rel="preload" href="/static/js/two.js" as="script" />',
+            ]
+        )
+        self.assertEqual(out, render(template, self.context))
+
+    @override_settings(COMPRESS_ENABLED=False, COMPRESS_PRECOMPILERS=())
+    def test_css_preload_disabled_compression(self):
+        template = """{% load compress %}{% compress css preload %}
+<link rel="stylesheet" href="{{ STATIC_URL }}css/one.css">
+<link rel="stylesheet" href="{{ STATIC_URL }}css/two.css">
+{% endcompress %}"""
+        out = "\n".join(
+            [
+                '<link rel="preload" href="/static/css/one.css" as="style" />',
+                '<link rel="preload" href="/static/css/two.css" as="style" />',
+            ]
+        )
+        self.assertEqual(out, render(template, self.context))
+
+    @override_settings(COMPRESS_ENABLED=False, COMPRESS_PRECOMPILERS=())
+    def test_js_preload_disabled_compression_inline_fallback(self):
+        template = """{% load compress %}{% compress js preload %}
+<script src="{{ STATIC_URL }}js/one.js"></script>
+<script type="text/javascript">obj.value = "value";</script>
+{% endcompress %}"""
+        out = "\n".join(
+            [
+                '<link rel="preload" href="/static/js/one.js" as="script" />',
+                '<script type="text/javascript">obj.value = "value";</script>',
+            ]
+        )
+        self.assertEqual(out, render(template, self.context))
+
+    @override_settings(COMPRESS_ENABLED=False, COMPRESS_PRECOMPILERS=())
+    def test_css_preload_disabled_compression_inline_fallback(self):
+        template = """{% load compress %}{% compress css preload %}
+<link rel="stylesheet" href="{{ STATIC_URL }}css/one.css">
+<style type="text/css">p { border:5px solid green;}</style>
+{% endcompress %}"""
+        out = "\n".join(
+            [
+                '<link rel="preload" href="/static/css/one.css" as="style" />',
+                '<style type="text/css">p { border:5px solid green;}</style>',
+            ]
+        )
+        self.assertEqual(out, render(template, self.context))
+
 
 def script(content="", src="", scripttype=""):
     """

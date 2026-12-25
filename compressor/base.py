@@ -247,7 +247,7 @@ class Compressor:
             12,
         )
 
-    def hunks(self, forced=False):
+    def hunks(self, forced=False, mode=None):
         """
         The heart of content parsing, iterates over the
         list of split contents and looks at its kind
@@ -281,7 +281,17 @@ class Compressor:
                 for filter_cls in self.cached_filters:
                     if filter_cls.run_with_compression_disabled:
                         value = self.filter(value, [filter_cls], **options)
-                yield self.handle_output(kind, value, forced=True, basename=basename)
+                output_mode = "preload" if mode == "preload" else kind
+                yield self.handle_output(
+                    output_mode, value, forced=True, basename=basename
+                )
+            elif mode == "preload" and kind == SOURCE_FILE:
+                url = (
+                    attribs.get("src")
+                    or attribs.get("href")
+                    or self.storage.url(basename)
+                )
+                yield self.render_output("preload", {"url": mark_safe(url)})
             else:
                 yield self.parser.elem_str(elem)
 
@@ -292,13 +302,13 @@ class Compressor:
         """
         return self.filter(content, self.cached_filters, method=METHOD_OUTPUT)
 
-    def filter_input(self, forced=False):
+    def filter_input(self, forced=False, mode=None):
         """
         Passes each hunk (file or code) to the 'input' methods
         of the compressor filters.
         """
         content = []
-        for hunk in self.hunks(forced):
+        for hunk in self.hunks(forced, mode=mode):
             content.append(hunk)
         return content
 
@@ -371,7 +381,7 @@ class Compressor:
         any custom modification. Calls other mode specific methods or simply
         returns the content directly.
         """
-        output = "\n".join(self.filter_input(forced))
+        output = "\n".join(self.filter_input(forced, mode=mode))
 
         if not output:
             return ""
