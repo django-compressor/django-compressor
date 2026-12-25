@@ -44,3 +44,7 @@ version = { attr = "compressor.__version__" }
 
 [tool.setuptools.packages.find]
 include = [ "compressor*" ]
+exclude = [ "compressor.tests*" ]
+
+[tool.setuptools.exclude-package-data]
+compressor = [ "tests/*" ]
