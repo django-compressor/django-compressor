@@ -79,9 +79,7 @@ class Command(BaseCommand):
         for root, dirs, files in os.walk(
             settings.COMPRESS_ROOT, followlinks=options["follow_links"]
         ):
-            for dir_ in dirs:
-                if self.is_ignored(dir_):
-                    dirs.remove(dir_)
+            dirs[:] = [dir_ for dir_ in dirs if not self.is_ignored(dir_)]
             for filename in files:
                 common = "".join(root.split(settings.COMPRESS_ROOT))
                 if common.startswith(os.sep):
