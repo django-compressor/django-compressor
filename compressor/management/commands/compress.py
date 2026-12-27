@@ -7,9 +7,11 @@ from threading import Lock
 from collections import OrderedDict, defaultdict
 from fnmatch import fnmatch
 from importlib import import_module
+from pathlib import Path
 
 import django
 from django.core.management.base import BaseCommand, CommandError
+from django.core.management.utils import is_ignored_path
 import django.template
 from django.template import Context
 from django.utils.encoding import smart_str
@@ -50,6 +52,15 @@ class Command(BaseCommand):
             help='The file extension(s) to examine (default: ".html", '
             "separate multiple extensions with commas, or use -e "
             "multiple times)",
+        )
+        parser.add_argument(
+            "-i",
+            "--ignore",
+            action="append",
+            dest="ignore_patterns",
+            metavar="PATTERN",
+            help="Ignore template files or directories matching this glob "
+            "pattern. Use multiple times to ignore more.",
         )
         parser.add_argument(
             "-f",
@@ -125,7 +136,9 @@ class Command(BaseCommand):
 
         return parser
 
-    def compress(self, engine, extensions, verbosity, follow_links, log):
+    def compress(
+        self, engine, extensions, verbosity, follow_links, log, ignore_patterns=()
+    ):
         """
         Searches templates containing 'compress' nodes and compresses them
         "offline" -- outside of the request/response cycle.
@@ -171,6 +184,15 @@ class Command(BaseCommand):
 
             for path in paths:
                 for root, dirs, files in os.walk(path, followlinks=follow_links):
+                    if ignore_patterns:
+                        relative = Path(root).relative_to(path)
+                        # Prune directories before os.walk descends into them.
+                        for names in (dirs, files):
+                            names[:] = [
+                                name
+                                for name in names
+                                if not is_ignored_path(relative / name, ignore_patterns)
+                            ]
                     templates.update(
                         os.path.relpath(os.path.join(root, name), path)
                         for name in files
@@ -180,14 +202,21 @@ class Command(BaseCommand):
         elif engine == "jinja2":
             env = settings.COMPRESS_JINJA2_GET_ENVIRONMENT()
             if env and hasattr(env, "list_templates"):
-                templates |= set(
-                    [
-                        env.loader.get_source(env, template)[1]
-                        for template in env.list_templates(
-                            filter_func=lambda _path: os.path.splitext(_path)[-1]
-                            in extensions
-                        )
-                    ]
+
+                def include_template(name):
+                    if os.path.splitext(name)[-1] not in extensions:
+                        return False
+                    # Jinja2 lists files, so check their directories here too.
+                    if ignore_patterns:
+                        path = Path(name)
+                        for part in (path, *path.parents):
+                            if part.name and is_ignored_path(part, ignore_patterns):
+                                return False
+                    return True
+
+                templates.update(
+                    env.loader.get_source(env, template)[1]
+                    for template in env.list_templates(filter_func=include_template)
                 )
 
         if not templates:
@@ -397,6 +426,9 @@ class Command(BaseCommand):
         verbosity = options.get("verbosity", 1)
         follow_links = options.get("follow_links", False)
         extensions = self.handle_extensions(options.get("extensions") or ["html"])
+        ignore_patterns = [
+            os.path.normpath(p) for p in options.get("ignore_patterns") or ()
+        ]
         engines = [e.strip() for e in options.get("engines", [])] or ["django"]
 
         final_offline_manifest = {}
@@ -404,7 +436,7 @@ class Command(BaseCommand):
         final_results = []
         for engine in engines:
             offline_manifest, block_count, results = self.compress(
-                engine, extensions, verbosity, follow_links, log
+                engine, extensions, verbosity, follow_links, log, ignore_patterns
             )
             final_results.extend(results)
             final_block_count += block_count

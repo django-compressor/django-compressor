@@ -1,8 +1,10 @@
 import copy
 import io
 import os
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from importlib import import_module
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import threading
 from unittest import SkipTest
 from unittest.mock import patch
@@ -868,6 +870,43 @@ class TestCompressCommand(OfflineTestCaseMixin, TestCase):
 
     def _build_expected_manifest(self, expected):
         return {k: self._render_script(v) for k, v in expected.items()}
+
+    def test_ignore_templates(self):
+        templates = copy.deepcopy(settings.TEMPLATES)
+        with TemporaryDirectory() as directory:
+            for backend in templates:
+                backend["DIRS"].append(directory)
+            root = Path(directory)
+            (root / "widgets").mkdir()
+            (root / "widgets/card.ng.html").write_text("{{ name | translate }}")
+            (root / "vendor/forms").mkdir(parents=True)
+            (root / "vendor/forms/optional.html").write_text("{% load missing %}")
+            # Jinja2 decodes the source before parsing it.
+            (root / "vendor/legacy.html").write_bytes(b"\xff")
+            log = io.StringIO()
+            with self.settings(TEMPLATES=templates), redirect_stdout(log):
+                call_command(
+                    "compress",
+                    "--engine=django",
+                    "--engine=jinja2",
+                    "-i",
+                    "*.ng.html",
+                    "--ignore=vendor/forms",
+                    "--ignore=vendor/legacy.html",
+                    verbosity=2,
+                )
+        self.assertIn(self.template_name, log.getvalue())
+        self.assertNotIn("card.ng.html", log.getvalue())
+        self.assertNotIn("optional.html", log.getvalue())
+        self.assertNotIn("legacy.html", log.getvalue())
+        self.assertCountEqual(
+            get_offline_manifest().values(),
+            [self._render_script("0241107e9a9a"), self._render_script("5694ca83dd14")],
+        )
+
+    def test_ignore_all(self):
+        with self.assertRaisesMessage(OfflineGenerationError, "No templates found"):
+            call_command("compress", "--ignore=*", verbosity=0)
 
     def test_multiple_engines(self):
         opts = {

@@ -170,7 +170,18 @@ To use offline compression, enable the :attr:`django.conf.settings.COMPRESS_OFFL
 setting and then run the ``compress`` management command to compress your assets
 and update the offline cache.
 
-The command parses all templates that can be found with the template
+Use ``--ignore`` (``-i``) to skip files or directories during template discovery.
+For example, to skip Angular templates and an optional third-party template,
+run::
+
+    python manage.py compress -i '*.ng.html' -i 'django_filters/rest_framework/crispy_form.html'
+
+Each glob pattern matches a file or directory name or its path relative to a
+template root. Both the Django and Jinja2 engines support this option.
+Templates referenced by other templates through inheritance or inclusion
+remain available to the template loader.
+
+By default, the command parses all templates that can be found with the template
 loader (as specified in the TEMPLATE_LOADERS_ setting) and looks for
 ``{% compress %}`` blocks. It then will use the context as defined in
 :attr:`django.conf.settings.COMPRESS_OFFLINE_CONTEXT` to render its
