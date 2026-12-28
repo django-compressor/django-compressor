@@ -21,6 +21,28 @@ SRC_PATTERN = re.compile(r'src=([\'"])(.*?)\1')
 SCHEMES = ("http://", "https://", "/")
 
 
+def _rewrite_outside_comments(pattern, converter, css):
+    # Match references first if they start before a comment (e.g. inside a URL).
+    tokens = re.compile(pattern.pattern + r"|/\*", pattern.flags)
+    parts = []
+    pos = 0
+    while match := tokens.search(css, pos):
+        if match.group() == "/*":
+            end = css.find("*/", match.end())
+            if end == -1:
+                # No later opener can close either. Rewrite the rest just once.
+                parts.append(pattern.sub(converter, css[pos:]))
+                return "".join(parts)
+            parts.append(css[pos : end + 2])
+            pos = end + 2
+        else:
+            parts.append(css[pos : match.start()])
+            parts.append(converter(match))
+            pos = match.end()
+    parts.append(css[pos:])
+    return "".join(parts)
+
+
 class CssAbsoluteFilter(FilterBase):
 
     run_with_compression_disabled = True
@@ -45,9 +67,8 @@ class CssAbsoluteFilter(FilterBase):
             self.protocol = "%s/" % "/".join(parts[:2])
             self.host = parts[2]
         self.directory_name = "/".join((self.url, os.path.dirname(self.path)))
-        return SRC_PATTERN.sub(
-            self.src_converter, URL_PATTERN.sub(self.url_converter, self.content)
-        )
+        css = _rewrite_outside_comments(URL_PATTERN, self.url_converter, self.content)
+        return _rewrite_outside_comments(SRC_PATTERN, self.src_converter, css)
 
     def guess_filename(self, url):
         local_path = url
