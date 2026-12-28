@@ -296,6 +296,34 @@ class CssAbsolutizingTestCase(TestCase):
             output, filter.input(filename=filename, basename="css/url/test.css")
         )
 
+    @override_settings(COMPRESS_CSS_HASHING_METHOD=None)
+    def test_ignore_urls_in_comments(self):
+        prefix = (
+            "/* url(../unused.png */ p { color: rgba(30, 79, 113, .8); "
+            "/* disabled\nurl(old.png) src='old.png' */ background: "
+        )
+        css = prefix + "url(../../img/python.png) }"
+        expected = prefix + "url(%simg/python.png) }" % self.expected_url_prefix
+        self.assertEqual(
+            expected,
+            self.filter_class(css).input(
+                filename="test.css", basename="css/url/test.css"
+            ),
+        )
+
+    @override_settings(COMPRESS_CSS_HASHING_METHOD=None)
+    def test_unterminated_comment_openers(self):
+        # Separate the openers so adjacent tokens cannot form a closing */.
+        prefix = "/* " * 20000
+        css = prefix + "url(../../img/python.png) src='../../img/python.png'"
+        url = self.expected_url_prefix + "img/python.png"
+        self.assertEqual(
+            prefix + f"url({url}) src='{url}'",
+            self.filter_class(css).input(
+                filename="test.css", basename="css/url/test.css"
+            ),
+        )
+
     def test_css_absolute_filter(self):
         filename = os.path.join(settings.COMPRESS_ROOT, "css/url/test.css")
         imagefilename = os.path.join(settings.COMPRESS_ROOT, "img/python.png")
