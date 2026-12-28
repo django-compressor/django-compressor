@@ -669,6 +669,20 @@ class OfflineCompressTestCaseWithContextGeneratorImportError(
 class OfflineCompressTestCaseErrors(OfflineTestCaseMixin, TestCase):
     templates_dir = "test_error_handling"
 
+    def test_missing_parent_reports_extends_location(self):
+        log = io.StringIO()
+        count, _ = CompressCommand().handle_inner(
+            engines=["django"], verbosity=3, log=log
+        )
+        self.assertEqual(count, 2)
+        for name in ("missing_extends.html", "child_of_missing_extends.html"):
+            self.assertIn(
+                f"Error parsing template {name}: "
+                "Parent template 'missing.html' not found "
+                "(extends tag in missing_extends.html, line 1)",
+                log.getvalue(),
+            )
+
     def _test_offline(self, engine, verbosity=0):
         count, result = CompressCommand().handle_inner(
             engines=[engine], verbosity=verbosity
