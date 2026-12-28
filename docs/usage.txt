@@ -170,6 +170,11 @@ To use offline compression, enable the :attr:`django.conf.settings.COMPRESS_OFFL
 setting and then run the ``compress`` management command to compress your assets
 and update the offline cache.
 
+If a Django parent template is missing, ``compress`` skips the affected
+templates. Unless you use ``--verbosity 0``, the error names the missing
+parent and points to the ``{% extends %}`` tag that requested it. This tag
+can be in an intermediate template.
+
 The command parses all templates that can be found with the template
 loader (as specified in the TEMPLATE_LOADERS_ setting) and looks for
 ``{% compress %}`` blocks. It then will use the context as defined in

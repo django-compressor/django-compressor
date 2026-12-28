@@ -30,7 +30,16 @@ def handle_extendsnode(extendsnode, context):
     )
     block_context.add_blocks(blocks)
 
-    compiled_parent = extendsnode.get_parent(context)
+    try:
+        compiled_parent = extendsnode.get_parent(context)
+    except template.TemplateDoesNotExist as exc:
+        # In a chain of templates the failing tag may be in an ancestor.
+        message = f"Parent template {str(exc)!r} not found"
+        if extendsnode.token and extendsnode.origin:
+            name = extendsnode.origin.template_name or extendsnode.origin.name
+            message += f" (extends tag in {name}, line {extendsnode.token.lineno})"
+        raise TemplateDoesNotExist(message) from exc
+
     parent_nodelist = compiled_parent.nodelist
     # If the parent template has an ExtendsNode it is not the root.
     for node in parent_nodelist:
