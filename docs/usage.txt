@@ -154,6 +154,40 @@ exception. If DEBUG is ``False`` these files will be silently stripped.
 .. _caching documentation: https://docs.djangoproject.com/en/stable/topics/cache/#memcached
 
 
+Writing a custom filter
+-----------------------
+
+Subclass ``compressor.filters.FilterBase`` and return the filtered text
+from ``input()`` or ``output()``. Compressor calls ``input()`` for each
+file or inline snippet and ``output()`` on the combined content.
+
+For example, to add a single banner to a JavaScript bundle, put this
+filter in ``myapp/filters.py``:
+
+.. code-block:: python
+
+    from compressor.filters import FilterBase
+
+    class BannerFilter(FilterBase):
+        def output(self, **kwargs):
+            return "/* Built by myapp */\n" + self.content
+
+Register the filter by its dotted path in ``settings.py``. Place it
+after the minifier so the minifier cannot strip the banner:
+
+.. code-block:: python
+
+    COMPRESS_FILTERS = {
+        "css": [
+            "compressor.filters.css_default.CssAbsoluteFilter",
+            "compressor.filters.cssmin.rCSSMinFilter",
+        ],
+        "js": [
+            "compressor.filters.jsmin.rJSMinFilter",
+            "myapp.filters.BannerFilter",
+        ],
+    }
+
 .. _offline_compression:
 
 Offline Compression
