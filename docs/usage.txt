@@ -122,7 +122,7 @@ Result:
 
     Remember that django-compressor will try to :ref:`group outputs by media <css_notes>`.
 
-Linked files **must** be accessible via
+With the default storage, the rendered URLs of linked files **must** start with
 :attr:`~django.conf.settings.COMPRESS_URL`.
 
 If the :attr:`~django.conf.settings.COMPRESS_ENABLED` setting is ``False``

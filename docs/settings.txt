@@ -45,15 +45,25 @@ Base settings
 
     :Default: ``STATIC_URL``
 
-    Controls the URL that linked files will be read from and compressed files
-    will be written to.
+    The URL prefix for linked files and generated bundles when using the
+    default storage. It must end with a slash.
+
+    For example, if ``{% static 'css/site.css' %}`` renders as
+    ``https://static.example.com/css/site.css``, leave ``COMPRESS_URL`` at
+    its default of ``STATIC_URL`` (``https://static.example.com/``).
+    Django Compressor strips this prefix and looks up ``css/site.css``
+    locally. It does not download the file from ``static.example.com``.
+
+    Setting ``COMPRESS_URL`` to ``/`` does not match this example: the
+    rendered URL starts with ``https://``, not ``/``. The same prefix
+    check applies when running the offline ``compress`` command.
 
 .. attribute:: COMPRESS_ROOT
 
     :Default: ``STATIC_ROOT``
 
-    Controls the absolute file path that linked static will be read from and
-    compressed static will be written to when using the default
+    The absolute directory where Django Compressor looks for linked files
+    and writes compressed files when using the default
     :attr:`~django.conf.settings.COMPRESS_STORAGE`
     ``compressor.storage.CompressorFileStorage``.
 
