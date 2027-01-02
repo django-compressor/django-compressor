@@ -19,6 +19,9 @@ URL_PATTERN = re.compile(
 )
 SRC_PATTERN = re.compile(r'src=([\'"])(.*?)\1')
 SCHEMES = ("http://", "https://", "/")
+# URL schemes are case-insensitive and may contain letters, digits, "+", "-"
+# and "." after an initial letter (RFC 3986, section 3.1).
+SCHEME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 
 class CssAbsoluteFilter(FilterBase):
@@ -73,7 +76,7 @@ class CssAbsoluteFilter(FilterBase):
             return url
         if settings.COMPRESS_CSS_HASHING_METHOD is None:
             return url
-        if not url.startswith(SCHEMES):
+        if not url.lower().startswith(SCHEMES):
             return url
 
         suffix = None
@@ -98,7 +101,14 @@ class CssAbsoluteFilter(FilterBase):
         return url
 
     def _converter(self, url):
-        if url.startswith(("#", "data:")):
+        if url.startswith("#"):
+            return url
+        elif SCHEME_PATTERN.match(url):
+            # Absolute URLs are not relative paths, whatever their scheme
+            # (data:, blob:, ...) or its case (DATA:, HTTPS://...). Only
+            # http(s) URLs may gain a cache-busting suffix, as before.
+            if url.lower().startswith(("http://", "https://")):
+                return self.add_suffix(url)
             return url
         elif url.startswith(SCHEMES):
             return self.add_suffix(url)
